@@ -1,0 +1,3 @@
+# pnpm 11 reads install settings from this file; the same key in .npmrc is excluded.
+# Must match pnpm-lock.yaml's settings.autoInstallPeers (false).
+autoInstallPeers: false

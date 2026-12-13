@@ -1,5 +1,48 @@
 # Changelog
 
+## 0.3.0 — 2026-12-13
+
+一句话：这是一版只改声明、不改行为的兼容发版——同一份 0.3.0 既能装在 DSH 0.2.2-rc.5 上，也能装在 0.3.x 上。
+
+### 你会看到的变化
+
+- `package.json` 新增 `engines.dsh = "^0.2.2-rc.5 || ^0.3.0-rc.1"`。以前没有这条声明，DSH 对任何宿主版本都放行；现在版本门真的会把关：
+
+  | 宿主版本 | 结果 |
+  | --- | --- |
+  | `0.2.2-rc.5` | 通过 |
+  | `0.3.0-rc.1` 与 `0.3.x` | 通过 |
+  | `0.2.1` 及更早 | 拒绝（DSH 报 incompatible-version，不再装上后半坏） |
+  | `0.4.0` | 拒绝 |
+
+- 支持范围：`0.2.2` 及之后的 `0.2.x` 补丁版（含 `0.2.2` 正式版）也在范围内；未点名的预发布（如 `0.2.3-alpha.x`）不在。范围按 range 的实际语义算，不是只认两个版本号。
+- 客户端 React peer 从只写 `^18.2.0` 改成 `^18.3.1 || ^19.3.1`：0.2.2-rc.5 的 React 18 与 0.3.x 的 React 19 都能装配；运行期仍然只 `require('react')`，不打包 React。
+- 开发与 CI 改用 React 19 类型编译（`react@19.3.1` + `@types/react@~19.3`），编译基线 `@deepseek-ai/dsh-typert-protocol` 升到 `0.3.0-rc.1`；新增仅测试用的 `semver`，移除无人 import 的 `@deepseek-ai/dsh-session`。
+- `dsh.client.inject` 的模块名一个字母都没改（仍是根拼写，没有 `/client` 后缀）——这是 0.2.2-rc.5 仍能加载的前提。
+
+### 验证情况
+
+- 新增守护测试 `tests/manifest.test.mjs`：10 条断言用 node-semver 判行为，不是字符串快照 —— 版本一致性（`package.json` 与 `dsh.plugin.json`）、`engines.dsh` 对 `0.2.2-rc.5`/`0.3.0-rc.1` 为真且对 `0.2.1-rc.3`/`0.4.0` 为假、React peer 覆盖 `18.3.1`/`19.3.1` 不覆盖 `20.0.0`、dev 基线三项、`dsh-session` 已移除、`inject` 无 `/client` 后缀。
+- 全套单测 `node --test tests/*.test.mjs`：196 条，195 pass / 0 fail / 1 skipped（跳过的是 `gateway-reserved` 里「未设 `DSH_API_GATEWAY_CLIENT` 就只校验钉住的静态集合」那条，与本次改动无关）。
+- 类型检查 `tsc -p tsconfig.json` 退出码 0（React 19.3 类型），`src/` 未做任何类型级修改。
+- 构建 `pnpm build` 退出码 0，`git diff --stat lib/` 为空：声明面变更不产出运行时代码差异。
+- `pnpm install --frozen-lockfile` 通过，`pnpm-lock.yaml` 的 `lockfileVersion` 仍是 `9.0`。
+- lockfile 重生成时 `zod` 由 `4.4.3` 解析到 `4.6.7`（specifier 仍 `^4.4.3`），并补齐旧 lock 缺失的 `importers['.'].dependencies` 段；196 条测试全绿。
+- 真机手测（2026-12-14，重启后，DSH 0.3.0-rc.1）：设置 → 提示词库列表渲染正常；`/` 选中一条后确认窗居中覆盖会话内容区、不遮侧栏；chip 显示正常（用户截图与文字确认）。`/` 菜单本体未单独截图（按「选中一条后进入确认窗」推断可用）；`×` 移除与「注入系统提示词」落盘未在本次手测覆盖。0.2.2-rc.5 侧未实测，仅验证了 `engines.dsh` 接受该版本。
+
+### 升级
+
+- 本地 link 安装：`git pull` + 重新安装依赖 + `npm run build`，刷新页面即可（本版没有运行期改动）。
+- GitHub 源安装：在插件管理里把本仓库更新到 `v0.3.0`。
+- 仓库配置：新增 `pnpm-workspace.yaml`（`autoInstallPeers: false`，与 lockfile 的 `settings.autoInstallPeers` 对齐）与 `.gitignore` 的 `.thincoder/`；维护者改用 pnpm（见 README「开发」）。
+- 宿主版本：0.3.0-rc.1 上直接可用；0.2.1 及更早会被版本门拒绝，请先升级 DSH 到 0.2.2-rc.5 或 0.3.x。
+- 提示词库文件 `$DSH_HOME/prompt-library/prompts.json` 与会话层文件格式不变，无需迁移；历史数据原样可读。
+
+### 不变
+
+- 运行期行为：`/` 选择、编辑后插入、最多 3 条会话系统层、chip、弹窗定位，均由旧代码原样执行。
+- 存储路径与文件格式、`dsh.client.inject` 的包名拼写、公开 API 与 UI 文案。
+
 ## 0.2.1 — 2026-11-06
 
 一句话：DSH 更新之后，弹窗不再漂到输入框下面。

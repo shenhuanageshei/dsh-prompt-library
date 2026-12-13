@@ -5,6 +5,8 @@
 > 不用的时侯零 token 成本，不学 AGENTS.md / dsh-prompt-layer 的全局常驻注入。
 >
 > **0.2 增量**：系统层已改为**按会话持久化**（写在该会话自己的目录里，重启/刷新后自动读回）。本档描述 0.1 行为的地方已按 0.2 回写；0.2 的事实源是 [2026-10-29-session-layer-persistence-requirements.md](2026-10-29-session-layer-persistence-requirements.md) 与 [2026-10-29-session-layer-persistence-design.md](2026-10-29-session-layer-persistence-design.md)，两者冲突时以 0.2 档为准。
+>
+> **0.3 增量**：0.3.0 是兼容性发版，功能与存储不变；DSH 支持范围（0.2.2-rc.5 与 0.3.x）与 React 声明以 [2026-12-13-0.3.0-compat-requirements.md](2026-12-13-0.3.0-compat-requirements.md) 与 [2026-12-13-0.3.0-compat-design.md](2026-12-13-0.3.0-compat-design.md) 为准。
 
 ## 1. 背景
 
@@ -80,6 +82,6 @@
 ## 6. 约束
 
 - 纯本地：不联网、不上传；库文件可手工编辑、进 Git。
-- 运行环境：DSH 0.2.x（当前 0.2.1-rc.2）+ Web 客户端；Windows 优先，兼容 macOS/Linux。
+- 运行环境：DSH 0.2.2-rc.5 与 0.3.x（0.1 时点为 0.2.x）+ Web 客户端；Windows 优先，兼容 macOS/Linux。
 - 插件形态：本地 bundle 插件（host + client 双 half），挂在 desktop profile。
 - 安装/升级需要重启 DSH；按用户规矩，重启前先报影响（在跑的会话/作业）并等确认。
