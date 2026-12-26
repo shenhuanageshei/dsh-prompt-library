@@ -335,13 +335,23 @@ export function apply(ctx) {
   // (@deepseek-ai/cordis src/fiber.ts:360-375, collected at :449-455; the effect
   // disposer waits for the async setup before running them, :505-514; built
   // runtime resources/app.asar!/dsh/node_modules/@deepseek-ai/cordis/lib/index.js:1139-1146).
-  // dsh-at-file's remote effect uses exactly this shape
-  // (.artifacts/prompt-library-review/_ref/at-file/client__index.ts:160-172), so
-  // the cleanup below is not lost — no "detached async IIFE" rewrite is needed
-  // (code-review round 2, finding #3).
+  // The platform's Cordis fiber keeps a thenable effect's resolved disposer, so
+  // the cleanup below is not lost — no "detached async IIFE" rewrite is needed.
   ctx.effect(async () => {
-    const dispose = await ctx.remote.$mount(PROMPT_LIBRARY_REMOTE);
-    remote = ctx.reflect.get('remote.promptLibrary');
+    let dispose;
+    try {
+      dispose = await ctx.remote.$mount(PROMPT_LIBRARY_REMOTE);
+    } catch (error) {
+      console.error('[dsh-prompt-library] mounting the promptLibrary Remote failed:', error);
+      return () => {};
+    }
+    // DSH 0.4 registers associated services as `remote:<namespace>`; read the
+    // canonical colon key, with the old dotted key as the 0.2/0.3 fallback.
+    // `ctx.remote.promptLibrary` is not usable here: property access requires
+    // the consuming fiber to inject `remote:promptLibrary`, and this plugin
+    // mounts that namespace at runtime (the 0.4 first-party pattern injects a
+    // child scope after `$mount`; `reflect.get` reads without the inject).
+    remote = ctx.reflect.get('remote:promptLibrary') ?? ctx.reflect.get('remote.promptLibrary');
     if (remote === undefined) {
       console.error('[dsh-prompt-library] the promptLibrary Remote namespace did not mount');
       return () => {

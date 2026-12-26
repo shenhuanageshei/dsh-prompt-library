@@ -112,9 +112,9 @@ test('source: filtering matches title, tag, and body and respects the cap', () =
   assert.deepEqual([...visiblePrompts(prompts, '', 2)].map((prompt) => prompt.id), ['p_1', 'p_2']);
 });
 
-test('source: warm() prewarms the cache and never rejects', async () => {
+test('source: warm() prewarms the cache and never rejects (0.4 calls warm(session))', async () => {
   const { source: prompts, state } = makeSource();
-  await prompts.warm();
+  await prompts.warm({ sessionId: 's1' });
   assert.equal(state.calls, 1);
   const rows = await prompts.candidates({ sessionId: 's1' }, { query: '' });
   assert.equal(rows.length, 2);

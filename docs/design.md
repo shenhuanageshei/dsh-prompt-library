@@ -7,6 +7,8 @@
 > **0.2 增量**：系统层持久化后的行为（存储位置、读取与恢复、失败分类、错误码、客户端水合）以 [2026-10-29-session-layer-persistence-design.md](2026-10-29-session-layer-persistence-design.md) 与 [2026-10-29-session-layer-persistence-requirements.md](2026-10-29-session-layer-persistence-requirements.md) 为准；本档里 0.1 的「进程内存 / 重启清空」结论已按 0.2 回写，冲突时以 0.2 档为准。
 >
 > **0.3 增量**：0.3.0 是兼容性发版，运行期行为、存储格式与交互不变；DSH 版本支持范围与 React 声明以 [2026-12-13-0.3.0-compat-requirements.md](2026-12-13-0.3.0-compat-requirements.md) 与 [2026-12-13-0.3.0-compat-design.md](2026-12-13-0.3.0-compat-design.md) 为准。
+>
+> **0.4 增量**：0.4.0 为 DSH 0.4.0-rc.1 适配：客户端在 `$mount` 后改用 `ctx.reflect.get('remote:promptLibrary')`（旧宿主回退 `remote.promptLibrary`）、`dsh.client.inject` 补 `@deepseek-ai/dsh-client-input-trigger`、engines 追加 `^0.4.0-rc.1`、编译基线升 0.4.0-rc.1；运行期行为、存储格式与交互不变，2026-12-27 真机验收通过。以 [2026-12-27-0.4.0-compat-requirements.md](2026-12-27-0.4.0-compat-requirements.md) 与 [2026-12-27-0.4.0-compat-design.md](2026-12-27-0.4.0-compat-design.md) 为准（本档里旧的 `reflect.get("remote.promptLibrary")` 仅作 0.1/0.3 历史记录）。
 
 ## 1. 背景与问题
 

@@ -32,8 +32,7 @@
  *      the shipped @deepseek-ai/dsh-api-gateway/lib/client.browser.js (or a
  *      temporary copy), the test derives the reserved set from that exact
  *      source and asserts it equals the pinned set. It is skipped otherwise,
- *      because this plugin repo is dependency-free (README W1) and must not
- *      depend on a DSH install.
+ *      because this repo does not depend on a DSH installation.
  *
  * A full mount against the extracted bundle is not asserted here on purpose:
  * the mount needs the live cordis gateway plus its connection / typert
@@ -84,14 +83,14 @@ function reservedCollisions(methods) {
 }
 
 /**
- * Read REMOTE_NAMESPACE_FIELDS out of the shipped client bundle.
- * @param {string} source - client.browser.js text.
+ * Read REMOTE_NAMESPACE_FIELDS out of the shipped client bundle or the TypeScript source.
+ * @param {string} source - client.browser.js or client source text.
  * @returns {string[]} the declared field names.
  */
 function namespaceFieldsFrom(source) {
-  const match = /const REMOTE_NAMESPACE_FIELDS = new Set\(\[([\s\S]*?)\]\);/u.exec(source);
+  const match = /const REMOTE_NAMESPACE_FIELDS = new Set\(\[([\s\S]*?)\]\);?/u.exec(source);
   assert.ok(match !== null, 'the gateway client must declare REMOTE_NAMESPACE_FIELDS');
-  const names = [...match[1].matchAll(/"([A-Za-z_$][\w$]*)"/gu)].map((entry) => entry[1]);
+  const names = [...match[1].matchAll(/['"]([A-Za-z_$][\w$]*)['"]/gu)].map((entry) => entry[1]);
   assert.ok(names.length > 0, 'REMOTE_NAMESPACE_FIELDS must list at least one name');
   return names;
 }
@@ -105,14 +104,30 @@ function namespaceFieldsFrom(source) {
  */
 function prototypeMembersFrom(source) {
   const start = source.indexOf('var RemoteNamespaceService = class');
-  assert.ok(start >= 0, 'the gateway client must declare the RemoteNamespaceService class');
-  const bodyStart = source.indexOf('{', start);
-  const bodyEnd = source.indexOf('\n\t\t};', bodyStart);
-  assert.ok(bodyStart >= 0 && bodyEnd > bodyStart, 'the RemoteNamespaceService class body must be delimited');
-  const body = source.slice(bodyStart, bodyEnd);
+  if (start >= 0) {
+    const bodyStart = source.indexOf('{', start);
+    const bodyEnd = source.indexOf('\n\t\t};', bodyStart);
+    assert.ok(bodyStart >= 0 && bodyEnd > bodyStart, 'the RemoteNamespaceService class body must be delimited');
+    const body = source.slice(bodyStart, bodyEnd);
+    const names = ['constructor'];
+    for (const line of body.split('\n')) {
+      const member = /^\t{3}(?:static\s+)?(?:get\s+)?([A-Za-z_$][\w$]*)\s*\(/u.exec(line);
+      if (member !== null) names.push(member[1]);
+    }
+    return [...new Set(names)];
+  }
+  // DSH 0.4 checkout source (TypeScript): class methods sit at two-space indent,
+  // inside a body closed by the first column-0 brace.
+  const sourceStart = source.indexOf('class RemoteNamespaceService extends Service');
+  assert.ok(sourceStart >= 0, 'the gateway client must declare the RemoteNamespaceService class');
+  const bodyStart = source.indexOf('{', sourceStart);
+  const after = source.slice(bodyStart + 1);
+  const endMatch = /\n\}/u.exec(after);
+  assert.ok(endMatch !== null, 'the source RemoteNamespaceService class body must be delimited');
+  const body = after.slice(0, endMatch.index);
   const names = ['constructor'];
   for (const line of body.split('\n')) {
-    const member = /^\t{3}(?:static\s+)?(?:get\s+)?([A-Za-z_$][\w$]*)\s*\(/u.exec(line);
+    const member = /^  (?:static\s+)?(?:private\s+|readonly\s+)*(?:get\s+)?([A-Za-z_$][\w$]*)\s*\(/u.exec(line);
     if (member !== null) names.push(member[1]);
   }
   return [...new Set(names)];
@@ -184,7 +199,7 @@ test('gateway: the shipped gateway client reserves exactly the pinned names', as
     return;
   }
   const source = await readFile(bundlePath, 'utf8');
-  assert.match(source, /conflicts with its namespace service/u, 'the file must be the client API gateway bundle');
+  assert.match(source, /conflicts with its namespace service/u, 'the file must be the client API gateway bundle or source');
   const derived = [...new Set([...namespaceFieldsFrom(source), ...prototypeMembersFrom(source)])].sort();
   assert.deepEqual(derived, [...RESERVED_NAMESPACE_METHODS].sort(), 'the pinned set drifted from the shipped gateway client');
   for (const entry of contract.INVOCATIONS) {

@@ -1,7 +1,7 @@
 {
   "name": "dsh-prompt-library",
   "description": "Prompt library for DeepSeek Harness: pick reusable prompts with `/`, edit-then-insert, or stack up to three session-scoped system layers",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "license": "MIT",
   "author": "shenhuanageshei",
   "repository": {
@@ -30,7 +30,7 @@
     "./package.json": "./package.json"
   },
   "engines": {
-    "dsh": "^0.2.2-rc.5 || ^0.3.0-rc.1"
+    "dsh": "^0.2.2-rc.5 || ^0.3.0-rc.1 || ^0.4.0-rc.1"
   },
   "dsh": {
     "bundle": {
@@ -39,6 +39,7 @@
     "client": {
       "platform": "web",
       "inject": [
+        "@deepseek-ai/dsh-client-input-trigger",
         "@deepseek-ai/dsh-client-ui-input-trigger",
         "@deepseek-ai/dsh-client-ui-slots",
         "@deepseek-ai/dsh-client-ui-conversation",
@@ -89,7 +90,7 @@
     }
   },
   "devDependencies": {
-    "@deepseek-ai/dsh-typert-protocol": "0.3.0-rc.1",
+    "@deepseek-ai/dsh-typert-protocol": "0.4.0-rc.1",
     "@types/node": "24.10.0",
     "@types/react": "~19.3",
     "react": "19.3.1",

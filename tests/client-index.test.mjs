@@ -86,9 +86,14 @@ function makeHarness(options = {}) {
       subscribe: () => () => {}
     }
   };
+  const sources = [];
   let resolveMount;
+  let mounted = false;
   const mount = new Promise((resolve) => {
-    resolveMount = resolve;
+    resolveMount = (value) => {
+      mounted = true;
+      resolve(value);
+    };
   });
   const ctx = {
     effect(execute, label) {
@@ -108,17 +113,39 @@ function makeHarness(options = {}) {
       }
     },
     get(name) {
-      if (name === 'inputTriggers') return { registerSource: () => () => {} };
+      if (name === 'inputTriggers') {
+        return {
+          registerSource(source) {
+            sources.push(source);
+            return () => {};
+          }
+        };
+      }
       if (name === 'sessions') return sessions;
       return undefined;
     },
+    // DSH 0.4 exposes the mounted namespace under the canonical colon key;
+    // 0.2/0.3 used the dotted key. No synchronous property access here: in
+    // 0.4 `ctx.remote.promptLibrary` needs a fiber inject this runtime-mounted
+    // namespace cannot declare statically.
     remote: { $mount: () => mount },
-    reflect: { get: (name) => (name === 'remote.promptLibrary' ? host : undefined) },
+    reflect: {
+      get(name) {
+        if (name === 'remote:promptLibrary') {
+          return options.legacyKey === true ? undefined : (mounted ? host : undefined);
+        }
+        if (name === 'remote.promptLibrary') {
+          if (options.legacyKey === true) return mounted ? host : undefined;
+          throw new Error('legacy dotted associated-service key must not be read on a 0.4 host: ' + name);
+        }
+        return undefined;
+      }
+    },
     on(event, handler) {
       listeners.set(event, handler);
     }
   };
-  return { ctx, effects, entries, listeners, layersCalls, gates, resolveMount };
+  return { ctx, effects, entries, listeners, layersCalls, gates, resolveMount, sources };
 }
 
 /** Flush pending microtasks and timer callbacks (the RPC stub is async). */
@@ -135,7 +162,18 @@ function loadComposition() {
     // layer view.
     contract: { INVOCATIONS: [], LIMITS: { layers: 3 } },
     adoptStyles() {},
-    createPromptSource: () => ({ source: { warm: () => Promise.resolve() }, invalidate() {} }),
+    createPromptSource: () => ({
+      source: {
+        trigger: '/',
+        name: 'prompt-library',
+        order: -10,
+        showGroupTitle: false,
+        warm: () => Promise.resolve(),
+        candidates: async () => [],
+        onPick() { return undefined; }
+      },
+      invalidate() {}
+    }),
     estimateTokens: () => 0,
     React: {},
     LayersDock: {},
@@ -197,6 +235,32 @@ test('index: a pre-mount layer warm-up is retried once the Remote mount settles'
   const shown = injected.hooks.layers.getSnapshot();
   assert.deepEqual([...shown.layers].map((layer) => layer.promptId), ['p_1', 'p_2']);
   assert.equal(shown.totalTokens, 2);
+});
+
+test('index: resolves the mounted Remote through the canonical colon key (DSH 0.4)', async () => {
+  const { layersCalls } = await mounted();
+  assert.deepEqual([...layersCalls], ['s1'], 'the post-mount layers call reached the mounted namespace');
+});
+
+test('index: falls back to the dotted namespace key on 0.2/0.3 hosts', async () => {
+  const { layersCalls, entries } = await mounted({ legacyKey: true });
+  assert.deepEqual([...layersCalls], ['s1'], 'the legacy host namespace was mounted through the fallback');
+  const injected = entries.get('conversation.input.dock').inject('s1');
+  assert.equal(injected.hooks.layers.getSnapshot().layers.length, 2);
+});
+
+test('index: the / source satisfies the 0.4 input-trigger warm(session) and candidates(session, req) shapes', async () => {
+  const { sources } = await mounted();
+  assert.equal(sources.length, 1, 'one / trigger source is registered');
+  const [source] = sources;
+  assert.equal(source.trigger, '/');
+  assert.equal(typeof source.warm, 'function', '0.4 scope-birth prewarm calls warm(session)');
+  await source.warm({ sessionId: 's1' });
+  const signal = new AbortController().signal;
+  const rows = await source.candidates({ sessionId: 's1' }, { query: '', signal, position: 'leading', drilled: false });
+  assert.deepEqual([...rows], []);
+  const filtered = await source.candidates({ sessionId: 's1' }, { query: 'x', signal, position: 'inline', drilled: true });
+  assert.equal(filtered.length, 0);
 });
 
 test('index: the dock injects sessionId and an ensure that reads that session on its own', async () => {

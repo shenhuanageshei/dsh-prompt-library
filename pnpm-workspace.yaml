@@ -1,3 +1,7 @@
 # pnpm 11 reads install settings from this file; the same key in .npmrc is excluded.
 # Must match pnpm-lock.yaml's settings.autoInstallPeers (false).
 autoInstallPeers: false
+minimumReleaseAgeExclude:
+  - '@deepseek-ai/dsh-brand@0.4.0-rc.1'
+  - '@deepseek-ai/dsh-typert-protocol@0.4.0-rc.1'
+  - '@deepseek-ai/dsh-util-values@0.4.0-rc.1'

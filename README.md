@@ -33,6 +33,8 @@
 
 ## 已验证 / 未验证
 
+0.4.0（2026-12-27，DSH 0.4.0-rc.1 真机验收通过）：设置 → 提示词库正常列出 10 条并完成新增/编辑/删除（临时提示词已清理，磁盘恢复 10 条）；输入 `/` 首组为「提示词」全部 10 条可选；编辑正文后「插入输入框」把 `/` 替换为编辑后的完整正文；active 会话的确认窗遮罩与会话内容区四边一致（x=280 y=76 w=982 h=729）、弹窗中心 (771,441) 对内容区中心 (771,440.5)、不盖侧栏（侧栏右缘 272）；「注入系统提示词」后 chip 显示、会话层文件落盘、刷新自动恢复、点 × 后层文件写回空数组。首测发现直接读 `ctx.remote.promptLibrary` 属性在 0.4 需要 fiber inject 会抛错，已改为 `ctx.reflect.get('remote:promptLibrary') ?? ctx.reflect.get('remote.promptLibrary')`（规范冒号键 + 旧版回退）并重测通过。未发送模型请求验证系统段实际进入模型上下文；旧版 0.2.2-rc.5 / 0.3.x 未真机回归。
+
 0.3.0（2026-12-14，重启后，0.3.0-rc.1）：设置页「提示词库」列表、`/` 选中后的确认窗居中覆盖内容区、chip 显示已确认（用户截图/文字）；`×` 移除、注入落盘与 0.2.2-rc.5 侧加载未实测。
 
 真机跑过的：重启后层文件还在、chip 回来、系统提示词含层正文；加层、第 4 条被拒、× 删除、F5 读回。
@@ -45,7 +47,7 @@
 
 ## 安装
 
-需要 DSH `0.2.2-rc.5` 或 `0.3.x`：`package.json` 里声明了 `engines.dsh = "^0.2.2-rc.5 || ^0.3.0-rc.1"`，0.2.1 及更早、0.4.0 会被 DSH 的版本门直接拒绝（incompatible-version），而不是装上之后半坏。
+需要 DSH `0.2.2-rc.5`、`0.3.x` 或 `0.4.x`（自 `0.4.0-rc.1`）：`package.json` 里声明了 `engines.dsh = "^0.2.2-rc.5 || ^0.3.0-rc.1 || ^0.4.0-rc.1"`，0.2.1 及更早、`0.4.0-rc.1` 之前的 0.4 预发布、0.5.x 会被 DSH 的版本门直接拒绝（incompatible-version），而不是装上之后半坏。
 
 方式一（推荐）：在 DSH 插件管理里用 GitHub 源安装 `https://github.com/shenhuanageshei/dsh-prompt-library`（DSH 版本支持时）。
 
@@ -66,11 +68,12 @@
 
 ## 兼容性
 
-- DSH `0.2.2-rc.5` 与 `0.3.x`（desktop profile）都能装：`engines.dsh = "^0.2.2-rc.5 || ^0.3.0-rc.1"`。0.2.1 及更早、0.4.0 被明确拒绝。
-- 支持范围按 range 的实际语义：`0.2.2` 及之后的 `0.2.x` 补丁版也在范围内，未点名的预发布（如 `0.2.3-alpha.x`）不在。
-- 客户端 React peer 声明 `^18.3.1 || ^19.3.1`：0.2.2-rc.5 的 React 18 与 0.3.x 的 React 19 都能装配；开发/CI 用 React 19 类型编译（`react@19.3.1` + `@types/react@~19.3`），运行期仍是只 `require('react')`。
-- 客户端插槽仍用根拼写（`dsh.client.inject` 不带 `/client` 后缀），0.2.2-rc.5 的模块表才认得。
-- TypeScript + tsdown 构建；客户端单文件 bundle。
+- DSH `0.2.2-rc.5`、`0.3.x` 与 `0.4.x`（自 `0.4.0-rc.1`）都能装：`engines.dsh = "^0.2.2-rc.5 || ^0.3.0-rc.1 || ^0.4.0-rc.1"`。0.2.1 及更早、`0.4.0-alpha/beta`（低于 `0.4.0-rc.1`）、0.5.x 被明确拒绝。
+- 版本门按 DSH 的实际匹配选项 `includePrerelease: true` 判定：同 minor 的预发布也在范围内（如 `0.2.3-alpha.x`、`0.3.1-beta.x`、`0.4.1-alpha.x`）；跨 minor 的 `0.5.0-alpha.1` 不在。
+- 客户端 React peer 声明 `^18.3.1 || ^19.3.1`：0.2.2-rc.5 的 React 18 与 0.3.x / 0.4.x 的 React 19 都能装配；开发/CI 用 React 19 类型编译（`react@19.3.1` + `@types/react@~19.3`），运行期仍是只 `require('react')`；平台静态模块表仍提供 `react` 与 `zod`。
+- 客户端插槽保持根拼写（`dsh.client.inject` 不带 `/client` 后缀）；本版增列 `@deepseek-ai/dsh-client-input-trigger`（0.4 起 `inputTriggers` 服务所在包），保留 `@deepseek-ai/dsh-client-ui-input-trigger`（旧宿主与候选菜单）。
+- 客户端在 `$mount` 成功后通过 `ctx.reflect.get('remote:promptLibrary')` 读取命名空间（0.2/0.3 回退 `remote.promptLibrary`），不再依赖 0.4 临时保留的点号关联键兼容层；`$mount` 失败会记录错误而不是无声卡死。
+- `devDependencies` 的 `@deepseek-ai/dsh-typert-protocol` 基线为 `0.4.0-rc.1`；`pnpm-lock.yaml` 为 `lockfileVersion: 9.0`。TypeScript + tsdown 构建；客户端单文件 bundle，运行时只 require `react` 与 `zod`。
 
 ## 许可证
 
